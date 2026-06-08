@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TFG – Actualización dinámica de mapas 3D</title>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/black.css"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css"/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap">
+
+<style>
+/* ─── Reset que no lucha contra Reveal ─── */
+.reveal { font-family: 'Inter', sans-serif; }
+.reveal-viewport { background: #09091f; }
+.reveal .slide-background { background: #09091f !important; }
+
+/* ─── Tipografía base (escalada por Reveal) ─── */
+.reveal h1 { font-size: 1.45em; font-weight: 800; text-transform: none; letter-spacing: -.03em; color: #fff; line-height: 1.15; }
+.reveal h2 { font-size: 1.05em; font-weight: 800; text-transform: none; letter-spacing: -.02em; color: #fff; margin-bottom: .35em; }
+.reveal h3 { font-size: .78em; font-weight: 600; text-transform: none; color: #00d4ff; }
+.reveal p  { font-size: .6em;  font-weight: 300; line-height: 1.5; margin: .25em 0; }
+.reveal li { font-size: .6em;  font-weight: 300; line-height: 1.5; margin-bottom: .18em; }
+.reveal pre { font-size: .48em !important; }
+.reveal strong { font-weight: 700; color: #fff; }
+.reveal code {
+  color: #00ff99; background: rgba(0,255,153,.1);
+  border-radius: 4px; padding: 1px 5px;
+  font-family: 'Fira Code','Consolas',monospace; font-size: .88em;
+}
+.reveal .slide-number { background: transparent; color: rgba(255,255,255,.2); font-size: .45em; }
+
+/* ─── Clases de utilidad ─── */
+.cyan   { color: #00d4ff !important; }
+.green  { color: #00ff99 !important; }
+.amber  { color: #ffbb00 !important; }
+.red    { color: #ff617e !important; }
+.muted  { color: rgba(255,255,255,.65) !important; }
+
+/* ─── Box (reemplaza grid complejos) ─── */
+.box {
+  padding: .45em .8em; border-radius: 10px; margin: .28em 0;
+  font-size: .6em; line-height: 1.45;
+}
+.box-red   { background: rgba(255,68,102,.07);  border: 1px solid rgba(255,68,102,.3); }
+.box-cyan  { background: rgba(0,212,255,.07);   border: 1px solid rgba(0,212,255,.3);  }
+.box-green { background: rgba(0,255,153,.07);   border: 1px solid rgba(0,255,153,.3);  }
+.box-amber { background: rgba(255,187,0,.07);   border: 1px solid rgba(255,187,0,.3);  }
+
+/* ─── Pill ─── */
+.pill {
+  display: inline-block; border-radius: 100px;
+  padding: 2px 11px; font-size: .58em; font-weight: 600;
+  margin: 2px; background: rgba(0,212,255,.12);
+  border: 1px solid rgba(0,212,255,.4); color: #00d4ff;
+}
+
+/* ─── Formula ─── */
+.formula {
+  background: rgba(0,212,255,.06); border-left: 3px solid #00d4ff;
+  border-radius: 0 8px 8px 0; padding: .45em .8em; margin: .5em 0;
+}
+
+/* ─── Separador ─── */
+.rule { border: none; border-top: 1px solid rgba(255,255,255,.08); margin: .6em 0; }
+
+/* ─── QR en esquina inferior derecha (funciona con data-background-image) ─── */
+.qr-br {
+  position: absolute;
+  bottom: 28px; right: 28px;
+  width: 130px; height: 130px;
+  z-index: 30;
+  border-radius: 8px;
+  box-shadow: 0 2px 16px rgba(0,0,0,.8);
+  background: #fff; /* margen blanco por si el QR toca el borde */
+  padding: 4px;
+}
+
+/* ─── Overlay sobre slides con fondo (bg-image / bg-video) ─── */
+/* Panel en la parte inferior, visible sobre cualquier fondo */
+.overlay-bottom {
+  position: absolute;
+  bottom: 20px; left: 50%; transform: translateX(-50%);
+  width: 90%; max-width: 1100px;
+  background: rgba(9,9,31,.82);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(0,212,255,.2);
+  border-radius: 12px;
+  padding: .4em 1em;
+  font-size: .58em; color: rgba(255,255,255,.8);
+  text-align: center; z-index: 20;
+}
+
+/* ─── Slides de fondo glow ─── */
+.reveal section.glow {
+  background:
+    radial-gradient(ellipse 60% 55% at 8%  12%, rgba(0,80,210,.18) 0%, transparent 65%),
+    radial-gradient(ellipse 50% 45% at 92% 88%, rgba(0,180,100,.12) 0%, transparent 65%),
+    #09091f;
+}
+
+/* ─── Diapositiva de título de sección (capítulo) ─── */
+.reveal section.chapter {
+  text-align: center;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 50%, rgba(0,212,255,.07) 0%, transparent 70%),
+    #09091f;
+}
+.chapter-label {
+  font-size: .55em; font-weight: 700;
+  letter-spacing: .2em; text-transform: uppercase;
+  color: #00d4ff; margin: 0 0 .5em; display: block;
+}
+.chapter-line {
+  width: 60px; height: 3px; margin: .6em auto .7em;
+  background: linear-gradient(90deg, #00d4ff, #00ff99);
+  border-radius: 2px;
+}
+.chapter h1 {
+  font-size: 1.9em !important;
+  background: linear-gradient(135deg, #fff 30%, rgba(255,255,255,.6));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.chapter-sub {
+  font-size: .68em; color: rgba(255,255,255,.35);
+  margin: .4em 0 0; font-weight: 300;
+}
+</style>
+</head>
+<body>
+<div class="reveal">
+<div class="slides">
+
+<!-- ─────────────────────────────────────────
+  1 · PORTADA
+───────────────────────────────────────── -->
+<section class="glow" style="text-align:center;">
+  <p style="font-size:.58em; font-weight:700; letter-spacing:.14em; text-transform:uppercase;
+     background:linear-gradient(90deg,#00d4ff,#00ff99);
+     -webkit-background-clip:text; -webkit-text-fill-color:transparent; margin:0 0 .5em;">
+    Trabajo de Fin de Grado &nbsp;·&nbsp; Ingeniería Informática
+  </p>
+  <h1 style="font-size:2.5em;">Localización de robots móviles sobre mapas dinámicos</h1>
+  <hr class="rule" style="width:40%; margin:.7em auto;">
+  <p style="font-size:.8em; margin:0 0 .15em; color:#00d4ff;"><strong>Alumno:</strong> Saúl Ruiz Fernández &nbsp;<span style="color:rgba(255,255,255,.45); font-size:.85em;">alu0101540917@ull.edu.es</span></p>
+  <p style="font-size:.8em; margin:0 0 .15em; color:#00d4ff;"><strong style="color:#fff;">Tutor:</strong> Jonay Tomás Toledo Carrillo &nbsp;<span style="color:rgba(255,255,255,.45); font-size:.85em;">jttoledo@ull.edu.es</span></p>
+  <br>
+  <p class="muted" style="font-size:.6em; margin:0;">Escuela Superior de Ingeniería y Tecnología</p>
+  <p class="muted" style="font-size:.6em; margin:0;">Universidad de La Laguna · 2026</p>
+</section>
+
+<!-- ─────────────────────────────────────────
+  ÍNDICE
+───────────────────────────────────────── -->
+<section class="glow" style="text-align:left;">
+  <h2 style="margin-bottom:.5em;">Índice</h2>
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:.2em .8em;">
+    <div>
+      <p style="font-size:.55em; color:#00d4ff; font-weight:700; letter-spacing:.1em; text-transform:uppercase; margin:.4em 0 .15em;">1. - Introducción</p>
+
+      <p style="font-size:.55em; color:#00d4ff; font-weight:700; letter-spacing:.1em; text-transform:uppercase; margin:.5em 0 .15em;">2. - ROS &amp; SLAM</p>
+
+      <p style="font-size:.55em; color:#00d4ff; font-weight:700; letter-spacing:.1em; text-transform:uppercase; margin:.5em 0 .15em;">3. - Estado del arte</p>
+    </div>
+    <div>
+      <p style="font-size:.55em; color:#00ff99; font-weight:700; letter-spacing:.1em; text-transform:uppercase; margin:.4em 0 .15em;">4. - Contribución</p>
+
+      <p style="font-size:.55em; color:#00ff99; font-weight:700; letter-spacing:.1em; text-transform:uppercase; margin:.5em 0 .15em;">5. - Validación &amp; Conclusiones</p>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────────────────────────────────
+  1b · REPOSITORIO GITHUB
+───────────────────────────────────────── -->
+<section class="glow" style="text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.5em;">
+  <p style="font-size:.55em; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:#ffffff; margin:0;">
+    Código disponible en
+  </p>
+  <h2 style="font-size:1em; margin:.1em 0 .5em;">
+    <a href="https://github.com/saulruizfernandez/tfg-localization-algorithm" target="_blank"
+       style="color:#00d4ff; text-decoration:none;">
+      github.com/saulruizfernandez/tfg-localization-algorithm
+    </a>
+  </h2>
+  <img src="img/qr_github.png"
+       style="width:300px; height:300px; border-radius:16px; padding:10px; background:#fff;
+              box-shadow: 0 0 60px rgba(0,212,255,.25), 0 4px 30px rgba(0,0,0,.8);
+              box-sizing:border-box;"/>
+  <p class="muted" style="font-size:.5em; margin:.4em 0 0;">Escanea el QR o visita el enlace</p>
+</section>
+
+<!-- ══ CAPÍTULO: INTRODUCCIÓN ══ -->
+<section class="chapter">
+  <span class="chapter-label">Capítulo 1</span>
+  <h1>Introducción</h1>
+  <div class="chapter-line"></div>
+  <p class="chapter-sub">Motivación · El robot intercepas · El problema</p>
+</section>
+
+<!-- ─────────────────────────────────────────
+  2 · MOTIVACIÓN
+───────────────────────────────────────── -->
+<section class="glow" style="text-align:left;">
+  <h2>Motivación</h2>
+  <p class="muted">La eliminación de la hierba en las fincas canarias es costosa y difícil de mecanizar.</p>
+  <div class="box box-red"><strong class="red">Desbrozadoras manuales</strong>: proceso lento, coste muy elevado y desgaste en la salud de los trabajadores</div>
+  <div class="box box-red"><strong class="red">Herbicidas de glifosato</strong>: peligrosos para fauna y personas</div>
+  <div class="box box-red"><strong class="red">Tractores inviables en muchos casos</strong>: la orografía canaria lo impide</div>
+</section>
+
+<!-- ─────────────────────────────────────────
+  3a · MI ROBOT PROTOTIPO — texto
+───────────────────────────────────────── -->
+<section class="glow" style="text-align:left;">
+  <h2>El robot intercepas</h2>
+  <p class="muted">Antes de contactar con el GRULL, empecé a construir mi propio robot desbrozador para la finca de viña familiar en Tenerife. En mi caso particular, contaba con un tractor para arado, pero no con un apero intercepas, por lo que decidí probar la viablidad de este proyecto.</p>
+  <div class="box box-cyan">
+    <strong class="cyan">Pruebas en el simulador Gazebo</strong>: con un entorno similar a una plantación en espaldera, usando ROS para el control y la navegación autónoma.
+  </div>
+  <div class="box box-cyan">
+    <strong class="cyan">Desarrollo de un prototipo propio</strong>: probar primero los algoritmos antes de ejecutar la compra de componentes hardware profesionales.
+</section>
+
+<section data-background-image="img/finca_tegueste.png"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<section data-background-image="img/finca_tegueste_calles.png"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<section data-background-image="img/vineyard4.png"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<section data-background-image="img/output_waypoints.png"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<section data-background-image="img/proto_gazebo.png"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<section data-background-image="img/mapa_proto.png"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<section id="slide-prototipo-video"
+         data-background-video="videos/robot_proto_gazebo.mp4"
+         data-background-video-muted
+         data-background-size="cover"
+         data-background-color="#000000">
+</section>
+
+<section data-background-image="img/planos_prototipo.jpeg"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<section data-background-image="img/proto_proceso_2.jpeg"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<section data-background-image="img/proto_proceso_1.jpeg"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<section data-background-image="img/proto_proceso_3.jpeg"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<!-- ─────────────────────────────────────────
+  3b · PLANOS DEL PROTOTIPO
+───────────────────────────────────────── -->
+<section data-background-image="img/prototipo.jpeg"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<!-- ─────────────────────────────────────────
+  3c · VÍDEO — robot moviéndose
+───────────────────────────────────────── -->
+<section id="slide-prototipo-video"
+         data-background-video="videos/prototipo_moviendose.mp4"
+         data-background-video-muted
+         data-background-size="cover"
+         data-background-color="#000000">
+</section>
+
+<!-- ─────────────────────────────────────────
+  4 · EL PROBLEMA
+───────────────────────────────────────── -->
+<section class="glow" style="text-align:left;">
+  <h2>El problema</h2>
+  <p class="muted">El robot usa un <strong>mapa 3D previo</strong> (generado por SLAM) para localizarse y planificar rutas.</p>
+  <div class="box box-red">
+    Las <strong class="red">hierbas</strong> quedan en el mapa como <strong class="red">obstáculos infranqueables</strong> — el robot las rodea en vez de cortarlas.
+  </div>
+  <div class="box box-red">
+    Obstáculos retirados <strong class="red">persisten en el mapa</strong> aunque ya no existan físicamente.
+  </div>
+  <div class="box box-cyan" style="margin-top:.6em;">
+    <strong class="cyan">Objetivo:</strong> actualizar el mapa <em>durante</em> la localización para que refleje siempre el entorno real.
+  </div>
+</section>
+
+<!-- ══ CAPÍTULO: ROS ══ -->
+<section class="chapter">
+  <span class="chapter-label">Capítulo 2</span>
+  <h1>Introducción a ROS</h1>
+  <div class="chapter-line"></div>
+  <p class="chapter-sub">Robot Operating System · Nodos · Topics · TF</p>
+</section>
+
+<!-- ════════════════════════════════════════════
+  ROS — QUÉ ES Y CÓMO FUNCIONA
+════════════════════════════════════════════ -->
+<section class="glow" style="text-align:left;">
+  <h2>¿Qué es ROS?</h2>
+  <p class="muted">Meta-sistema operativo de código abierto para robótica. Proporciona abstracción de hardware, paso de mensajes entre procesos y herramientas de depuración y visualización.</p>
+  <ul>
+    <li><strong>Nodo</strong>: proceso independiente con una función específica (leer LiDAR, publicar odometría, planificar ruta…). Implementables en C++ (<code>roscpp</code>) o Python (<code>rospy</code>)</li>
+    <li><strong>Topic</strong>: canal de comunicación con nombre; un nodo <em>publisher</em> publica mensajes y varios <em>subscribers</em> los consumen de forma asíncrona</li>
+    <li><strong>Servicio</strong>: patrón petición/respuesta síncrono (ej. guardar el mapa: <code>rosservice call /save_map</code>)</li>
+    <li><strong>Parameter server</strong>: diccionario global accesible desde cualquier nodo; almacena parámetros de configuración</li>
+  </ul>
+  <p class="muted" style="margin-top:.4em;">El <strong>ROS Master</strong> (<code>roscore</code>) actúa como servidor de nombres: registra nodos y establece los canales, sin intervenir en el flujo de datos.</p>
+</section>
+
+<!-- ════════════════════════════════════════════
+  IMAGEN — Arquitectura ROS del sistema
+════════════════════════════════════════════ -->
+<section data-background-image="img/arquitectura_ros.png"
+         data-background-size="contain"
+         data-background-color="#07071a">
+</section>
+
+<!-- ════════════════════════════════════════════
+  ROS — SISTEMA TF Y ARQUITECTURA DEL ROBOT
+════════════════════════════════════════════ -->
+<section class="glow" style="text-align:left;">
+  <h2>Sistema TF — marcos de referencia</h2>
+  <p class="muted">ROS gestiona las transformadas geométricas entre marcos mediante el sistema <strong>TF</strong>. En este proyecto nos interesan tres marcos principales:</p>
+  <ul>
+    <li><code>map</code>: sistema de coordenadas <strong>global y fijo</strong>; representa el entorno. Origen del mapa 3D generado por SLAM</li>
+    <li><code>odom</code>:  referencia local basada en la integración de los encoders de las ruedas. Preciso a corto plazo, pero acumula error con el tiempo (<em>drift</em>)</li>
+    <li><code>base_link</code>: fijo al centro del robot; todos los sensores se expresan respecto a él</li>
+  </ul>
+  <div class="box box-cyan" style="margin-top:.6em;">
+    La tarea del nodo de localización es calcular y publicar en tiempo real la transformada <code>map → odom</code>, que compensa el drift de la odometría respecto al mapa global.
+  </div>
+  <p class="muted" style="margin-top:.4em;">Los archivos <strong>bag</strong> de ROS permiten grabar todos los topics y reproducirlos offline, lo que se usa extensamente para validar el algoritmo sin necesidad de repetir los experimentos.</p>
+</section>
+
+<!-- ══ CAPÍTULO: ESTADO DEL ARTE ══ -->
+<section class="chapter">
+  <span class="chapter-label">Capítulo 3</span>
+  <h1>Estado del arte</h1>
+  <div class="chapter-line"></div>
+  <p class="chapter-sub">hdl_graph_slam · hdl_localization · NDT Scan Matching</p>
+</section>
+
+<!-- ════════════════════════════════════════════
+  FORO — EL DESARROLLADOR CONFIRMA LA AUSENCIA DE FILTRADO DINÁMICO
+════════════════════════════════════════════ -->
+<section class="glow" style="text-align:left;">
+  <h2>Punto de partida</h2>
+  <p class="muted" style="margin-bottom:.7em;">Antes de diseñar la solución, se analizó el código fuente de <code>hdl_graph_slam</code> y se encontró una publicación clave del propio desarrollador de la librería:</p>
+
+  <img 
+    src="img/koide.png" 
+    alt="Descripción de la imagen"
+    style="max-width: 60%; display: block; margin: .8em auto;"
+  >
+
+  <div class="box box-cyan" style="margin-top:.7em; max-width:780px;">
+    Esta ausencia de filtrado es la <strong>brecha identificada</strong> que justifica la contribución de este TFG:
+    el módulo <code>MapUpdater</code> implementa ese mecanismo directamente en el bucle de localización.
+  </div>
+</section>
+
+<section data-background-video="videos/pioneer_universidad.mp4"
+         data-background-video-muted
+         data-background-size="cover"
+         data-background-color="#000000">
+</section>
+
+<!-- ════════════════════════════════════════════
+  hdl_localization — UKF + PIPELINE
+════════════════════════════════════════════ -->
+<section class="glow" style="text-align:left;">
+  <h2>Localización — <code>hdl_localization</code></h2>
+  <p class="muted">Dos nodelets: <code>globalmap_server_nodelet</code> (carga el <code>.pcd</code> y publica <code>/globalmap</code>) y <code>hdl_localization_nodelet</code> (localización en tiempo real).</p>
+  <p class="muted" style="margin-top:.4em;">En cada <code>points_callback()</code>:</p>
+  <ul>
+    <li><strong>UKF</strong> (<em>Unscented Kalman Filter</em>): predice la pose usando odometría de los encoders; acelera la convergencia del NDT</li>
+    <li><strong>NDT Scan Matching</strong>: corrige la predicción alineando el scan LiDAR con el mapa global voxelizado</li>
+    <li>Publica la transformada <code>map → odom</code> en tiempo real vía sistema TF de ROS</li>
+  </ul>
+</section>
+
+<!-- ════════════════════════════════════════════
+  NDT — MODELO MATEMÁTICO: SE(3) Y VOXELIZACIÓN
+════════════════════════════════════════════ -->
+<section class="glow" style="text-align:left;">
+  <h2>NDT — Modelo matemático</h2>
+  <p class="muted">Dos nubes de puntos: <strong>source</strong> \(\mathcal{P}\) (scan LiDAR) y <strong>target</strong> \(\mathcal{Q}\) (globalmap).</p>
+  <p class="muted" style="margin:.3em 0;">Transformación rígida \(T \in SE(3)\): &nbsp;\(\mathbf{p}' = R\mathbf{p} + \mathbf{t}\), &nbsp; con \(R \in SO(3),\; \det(R)=1,\; R^T=R^{-1}\)</p>
+  <p class="muted" style="margin:.2em 0;">Parámetros: \(\boldsymbol{\theta} = (\alpha,\beta,\gamma,t_x,t_y,t_z)^T\)</p>
+  <hr class="rule">
+  <p class="muted">El target se voxeliza. Para cada vóxel \(k\) con \(N\) puntos \(\mathbf{m}_i\):</p>
+  <p style="margin:.2em 0; font-size:.72em;">
+    \(\boldsymbol{\mu}_k = \tfrac{1}{N}\sum_i \mathbf{m}_i\) &emsp;
+    \(\Sigma_k = \tfrac{1}{N-1}\sum_i (\mathbf{m}_i-\boldsymbol{\mu}_k)(\mathbf{m}_i-\boldsymbol{\mu}_k)^T\)
+  </p>
+  <p class="muted" style="margin:.4em 0 .2em;">Probabilidad de que un punto transformado pertenezca al vóxel:</p>
+  <p style="font-size:.72em; margin:0;">\(p(\mathbf{p}') = \exp\!\left(-\dfrac{(\mathbf{p}'-\boldsymbol{\mu}_k)^T\Sigma_k^{-1}(\mathbf{p}'-\boldsymbol{\mu}_k)}{2}\right)\)</p>
+</section>
+
+<!-- ════════════════════════════════════════════
+  NDT — FUNCIÓN OBJETIVO Y OPTIMIZACIÓN DE NEWTON
+════════════════════════════════════════════ -->
+<section class="glow" style="text-align:left;">
+  <h2>NDT — Optimización de Newton</h2>
+  <p class="muted">Función de coste (log-verosimilitud negativa) a minimizar sobre \(\boldsymbol{\theta}\):</p>
+  <div class="font-size:.74em; margin:.2em 0;">
+    \[\mathcal{L}(\boldsymbol{\theta}) = \sum_{i=1}^{n} \frac{(\mathbf{p}_i' - \boldsymbol{\mu}_{k(i)})^T\,\Sigma_{k(i)}^{-1}\,(\mathbf{p}_i' - \boldsymbol{\mu}_{k(i)})}{2}\]
+  </div>
+  <p class="muted" style="margin:.3em 0;">Método de Newton en cada iteración:</p>
+  <p style="font-size:.74em; margin:.2em 0;">
+    \(\boldsymbol{\theta}^{(t+1)} = \boldsymbol{\theta}^{(t)} - H^{-1}\mathbf{g}\) &emsp;
+    con &emsp; \(\mathbf{g} = \partial\mathcal{L}/\partial\boldsymbol{\theta}\), &ensp; \(H = \partial^2\mathcal{L}/\partial\boldsymbol{\theta}^2\)
+  </p>
+  <hr class="rule">
+  <p class="muted" style="margin:.3em 0;">Criterios de parada:</p>
+  <ul>
+    <li>\(\|\Delta\boldsymbol{\theta}\| < \varepsilon_\theta\) — variación de parámetros despreciable</li>
+    <li>\(\Delta\mathcal{L} < \varepsilon_\mathcal{L}\) — reducción de coste despreciable</li>
+    <li>Número máximo de iteraciones \(T_{\max}\) — garantiza ejecución en tiempo real</li>
+  </ul>
+</section>
+
+<!-- ════════════════════════════════════════════
+  MANIM — NDT animación
+════════════════════════════════════════════ -->
+<section id="manim-ndt"
+         data-background-video="animations/02_ndt.mp4"
+         data-background-video-muted
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<!-- ══ CAPÍTULO: CONTRIBUCIÓN ══ -->
+<section class="chapter">
+  <span class="chapter-label">Capítulo 4</span>
+  <h1>Contribución</h1>
+  <div class="chapter-line"></div>
+  <p class="chapter-sub">Modificación de hdl_localization · Clase MapUpdater</p>
+</section>
+
+<!-- ════════════════════════════════════════════
+  MAPUPDATER — VISIÓN GENERAL
+════════════════════════════════════════════ -->
+<section class="glow" style="text-align:left;">
+  <h2>Contribución — clase <code>MapUpdater</code></h2>
+  <p class="muted">Declarada en <code>map_updater.hpp</code>, implementada en <code>map_updater.cpp</code>, dentro del namespace <code>hdl_localization</code>. Se instancia en <code>hdl_localization_nodelet</code>.</p>
+  <ul>
+    <li>Un <strong>timer ROS</strong> invoca <code>UpdateGlobalMap()</code> periódicamente — configurable sin recompilar</li>
+    <li><code>Observe()</code> se llama en cada <code>points_callback()</code> — mismo ciclo que el NDT</li>
+    <li>Las eliminaciones son <strong>diferidas</strong>: los puntos dinámicos permanecen en memoria durante la sesión como ocluyentes; se purgan del <code>.pcd</code> al cierre (<code>FlushPendingRemovals()</code>)</li>
+  </ul>
+</section>
+
+<!-- ════════════════════════════════════════════
+  VOXELCOORD + VOXELINFO — ESTRUCTURAS
+════════════════════════════════════════════ -->
+<section class="glow" style="text-align:left;">
+  <h2>Estructuras de datos — <code>VoxelCoord</code> y <code>VoxelInfo</code></h2>
+  <p class="muted" style="margin-bottom:.4em;">Cada punto \(\mathbf{p}\) se mapea a su vóxel con \(v_i = \lfloor p_i / s \rfloor\). El conjunto de vóxeles activos se mantiene en <code>std::map&lt;VoxelCoord, VoxelInfo&gt;</code> → búsquedas e inserciones en <strong>O(log n)</strong>.</p>
+  <pre style="font-size:.52em; margin:0; background:rgba(0,0,0,.5); border:1px solid rgba(255,255,255,.1); border-radius:8px; padding:.7em 1em; line-height:1.55;"><code class="cpp">struct VoxelCoord { int x, y, z;
+  bool operator==(const VoxelCoord&) const;
+  bool operator&lt;(const VoxelCoord&) const; };
+
+struct VoxelInfo {
+  Point     centroid;        // media de observaciones cercanas
+  ros::Time timestamp;       // última actualización
+  int observed_counts;       // total de observaciones
+  int dynamic_count;         // veces ausente del scan (sin vecino)
+  int static_count;          // veces presente en el scan (con vecino)
+  int hidden_count;          // veces detectado como oculto
+  int close_hidden_count;    // confirmaciones en radio cercano
+};</code></pre>
+</section>
+
+<!-- ════════════════════════════════════════════
+  MANIM — Voxelización
+════════════════════════════════════════════ -->
+<section id="manim-voxel"
+         data-background-video="animations/01_voxelizacion.mp4"
+         data-background-video-muted
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<!-- ════════════════════════════════════════════
+  DEPTH MAP ANGULAR
+════════════════════════════════════════════ -->
+<section class="glow" style="text-align:left;">
+  <h2>Depth map angular</h2>
+  <p class="muted">Determina si un punto del globalmap es <strong>visible</strong> o queda <em>oculto</em> detrás de otro objeto, desde la pose actual del robot.</p>
+  <ul>
+    <li>Esfera unitaria centrada en el robot discretizada en celdas <strong>AngularBin</strong> de \(\Delta\theta = 0{,}5°\) en acimut y elevación</li>
+    <li>Conversión de punto cartesiano \(\mathbf{p}\) a bin:<br>
+      \(\phi = \mathrm{atan2}(\Delta p_y,\Delta p_x)\), &ensp;
+      \(\lambda = \mathrm{atan2}(\Delta p_z,\sqrt{\Delta p_x^2+\Delta p_y^2})\)</li>
+    <li>Cada bin almacena la <strong>distancia mínima</strong> de los puntos del scan que caen en él</li>
+    <li>Un punto del globalmap se considera <strong>oculto</strong> si: \(d(\mathbf{r},\mathbf{p}) > d_{\min}(\mathrm{bin}(\mathbf{p})) + \delta\)</li>
+  </ul>
+  <p class="muted" style="margin-top:.4em;">Si el bin está vacío (hueco en la nube), se consulta el bin ocupado más cercano dentro de <code>hole_fill_bins</code> celdas.</p>
+</section>
+
+<!-- ════════════════════════════════════════════
+  OBSERVE() — BUCLE DINÁMICO
+════════════════════════════════════════════ -->
+<section class="glow" style="text-align:left;">
+  <h2><code>Observe()</code> — Detección dinámica</h2>
+  <p class="muted">Invocado en cada ciclo LiDAR. Construye dos depth maps independientes: <code>scan_depth_map</code> (scan local) y <code>global_depth_map</code> (solo vóxeles dinámicos pendientes).</p>
+  <ul>
+    <li>KD-tree sobre el scan local; radio de búsqueda <code>dynamic_search_radius</code></li>
+    <li>Para cada punto del globalmap en <code>processing_radius</code>:
+      <ul style="margin-top:.2em;">
+        <li>Punto del suelo (\(z &lt; -\texttt{floor\_z\_margin}\) en frame sensor) → ignorar</li>
+        <li>Oculto según <code>scan_depth_map</code> → ignorar (cara trasera de una pared)</li>
+        <li>Sin vecino en el scan → <code class="red">dynamic_count++</code></li>
+        <li>Con vecino en el scan → <code class="green">static_count++</code></li>
+      </ul>
+    </li>
+  </ul>
+  <div class="box box-red" style="margin-top:.5em;">
+    Si <code>dynamic_count ≥ min_obs_dynamic</code> y <code>static_count = 0</code>
+    → vóxel insertado en <code>pending_dynamic_voxels_</code>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════
+  MANIM — Detección dinámica
+════════════════════════════════════════════ -->
+<section id="manim-dinamica"
+         data-background-video="animations/03_deteccion_dinamica.mp4"
+         data-background-video-muted
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<!-- ════════════════════════════════════════════
+  OBSERVE() — BUCLE DE OCULTOS
+════════════════════════════════════════════ -->
+<section class="glow" style="text-align:left;">
+  <h2><code>Observe()</code> — Obstáculos ocultos</h2>
+  <p class="muted">Para cada punto del scan local, si queda detrás de la superficie de los vóxeles dinámicos (<code>global_depth_map</code>) y no tiene punto del mapa próximo:</p>
+  <ul>
+    <li><code class="cyan">hidden_count++</code></li>
+    <li>Si <code>dist(robot, punto) ≤ confirmation_radius</code>: <code class="green">close_hidden_count++</code> y se actualiza el centroide con <strong>media incremental</strong>:</li>
+  </ul>
+  <div class="margin:.2em 0" style="font-size:.74em;">
+    \[\alpha = \frac{1}{n+1}, \qquad
+    \mathbf{C}_{\text{nuevo}} = (1-\alpha)\,\mathbf{C}_{\text{ant}} + \alpha\,\mathbf{P} = \frac{n\,\mathbf{C}_{\text{ant}} + \mathbf{P}}{n+1}\]
+  </div>
+  <p class="muted">La confirmación por cercanía filtra falsos positivos a gran distancia. El centroide acumula solo observaciones cercanas, más precisas.</p>
+  <div class="box box-green" style="margin-top:.4em;">
+    Si <code>close_hidden_count ≥ min_obs_hidden</code> → centroide <strong class="green">añadido al globalmap</strong>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════
+  MANIM — Obstáculos ocultos
+════════════════════════════════════════════ -->
+<section id="manim-ocultos"
+         data-background-video="animations/04_ocultos.mp4"
+         data-background-video-muted
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<!-- ════════════════════════════════════════════
+  UPDATEGLOBALMAP() — CLASIFICACIÓN Y ELIMINACIÓN DIFERIDA
+════════════════════════════════════════════ -->
+<section class="glow" style="text-align:left;">
+  <h2><code>UpdateGlobalMap()</code> — Clasificación y eliminación diferida</h2>
+  <p class="muted">Invocado periódicamente por el timer. Recorre <code>voxel_memory_</code> y clasifica cada vóxel con suficientes observaciones:</p>
+  <ul>
+    <li><span class="red"><strong>Dinámico:</strong></span> <code>dynamic_count ≥ umbral</code> y <code>static_count = 0</code> → insertar en <code>pending_dynamic_voxels_</code></li>
+    <li><span class="green"><strong>Oculto confirmado:</strong></span> <code>hidden_count ≥ umbral</code> y <code>close_hidden_count ≥ umbral</code> → añadir centroide al mapa; reconstruir KD-tree</li>
+    <li><span class="amber"><strong>Pendiente:</strong></span> <code>close_hidden_count</code> insuficiente → permanecer en memoria</li>
+  </ul>
+  <div class="box box-amber" style="margin-top:.5em;">
+    <strong>Eliminación diferida:</strong> los puntos dinámicos <em>no</em> se borran del mapa durante la sesión — actúan como ocluyentes para detectar ocultos. Al cierre del programa, <code>FlushPendingRemovals()</code> los purga del <code>.pcd</code> en disco.
+  </div>
+</section>
+
+<!-- ══ CAPÍTULO: VALIDACIÓN ══ -->
+<section class="chapter">
+  <span class="chapter-label">Capítulo 5</span>
+  <h1>Pruebas y resultados</h1>
+  <div class="chapter-line"></div>
+  <p class="chapter-sub">Gazebo Classic · Unity3D · Análisis de resultados</p>
+</section>
+
+<!-- ════════════════════════════════════════════
+  PRUEBAS — SETUP GAZEBO
+════════════════════════════════════════════ -->
+<section class="glow" style="text-align:left;">
+  <h2>Validación — Gazebo Classic</h2>
+  <p class="muted">Entorno de prueba AWS con dos obstáculos colocados estratégicamente sobre el mapa de referencia:</p>
+  <ul>
+    <li><strong>Cilindro</strong> — eliminación total: debe desaparecer completamente del globalmap</li>
+    <li><strong>Cubo gigante</strong> — eliminación parcial: debe reducirse a su nueva forma en la siguiente ejecución</li>
+  </ul>
+  <p class="muted" style="margin-top:.5em;">URDF del robot Bunker: LiDAR simulado · tracción <em>skid steer</em> · plugin diferencial. Robot teleoperado con <em>teleop twist keyboard</em>.</p>
+  <p class="muted" style="margin-top:.4em;">Proceso: SLAM → <code>rosservice call /hdl_graph_slam/save_map</code> → lanzar localización modificada → visualizar <code>/refined_map</code> en RViz.</p>
+</section>
+
+<!-- ════════════════════════════════════════════
+  IMAGEN — obstáculos en Gazebo
+════════════════════════════════════════════ -->
+<section data-background-image="img/gazebo_2.png"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<!-- ════════════════════════════════════════════
+  VÍDEO — Demo Gazebo
+════════════════════════════════════════════ -->
+<section data-background-video="videos/video_rviz_gazebo_mapa.mp4"
+         data-background-video-muted
+         data-background-size="cover"
+         data-background-color="#000000">
+</section>
+
+<section data-background-image="img/gazebo_world_2.png"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<section data-background-video="videos/video_gazebo_localizacion.mp4"
+         data-background-video-muted
+         data-background-size="cover"
+         data-background-color="#000000">
+</section>
+
+<section data-background-image="img/gazebo_4.png"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<section data-background-image="img/gazebo_5.png"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<section class="chapter">
+  <span class="chapter-label">Pruebas — Unity3D</span>
+  <h1>Validación en Unity3D</h1>
+  <div class="chapter-line"></div>
+  <p class="chapter-sub">Simulación con sensor más realista · Misma arquitectura ROS</p>
+</section>
+
+<section data-background-image="img/unity_slam.png"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<section data-background-image="img/unity_1.png"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<!-- ════════════════════════════════════════════
+  IMAGEN — mapa ANTES (Unity)
+════════════════════════════════════════════ -->
+<section data-background-image="img/unity_before.png"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<section data-background-image="img/unity_2.png"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<!-- ════════════════════════════════════════════
+  VÍDEO — Demo Unity3D
+════════════════════════════════════════════ -->
+<section data-background-video="videos/video_rviz_unity.mp4"
+         data-background-video-muted
+         data-background-size="cover"
+         data-background-color="#000000">
+</section>
+
+<!-- ════════════════════════════════════════════
+  IMAGEN — mapa DESPUÉS (Unity)
+════════════════════════════════════════════ -->
+<section data-background-image="img/unity_after.png"
+         data-background-size="contain"
+         data-background-color="#000000">
+</section>
+
+<!-- ══ CHAPTER: CONCLUSIONS ══ -->
+<section class="chapter">
+  <span class="chapter-label">Chapter 6</span>
+  <h1>Conclusions</h1>
+  <div class="chapter-line"></div>
+  <p class="chapter-sub">Contributions · Future work</p>
+</section>
+
+<!-- ════════════════════════════════════════════
+  CONCLUSIONS
+════════════════════════════════════════════ -->
+<section class="glow" style="text-align:left;">
+  <h2>Conclusions</h2>
+  <ul>
+    <li>Full analysis of <code>hdl_graph_slam</code> and <code>hdl_localization</code>: <strong>neither library filters dynamic objects</strong> at any stage — confirmed by the author</li>
+    <li><code>MapUpdater</code> integrates a <strong>voxel-based confidence filter</strong> directly into the localization loop, with O(log n) cost per insertion</li>
+    <li>The <strong>angular depth map</strong> (Δθ = 0.5°) discards occluded points without false positives caused by self-occlusion</li>
+    <li><strong>Deferred deletion</strong> keeps dynamic points in memory as occluders throughout the session, preventing corruption of the active localization</li>
+    <li><strong>Proximity confirmation</strong> prevents far-range detections with low precision from being added to the map</li>
+    <li>Successful validation in <strong>Gazebo</strong> and <strong>Unity3D</strong></li>
+  </ul>
+  <hr class="rule" style="margin-top:.5em;">
+  <p class="muted" style="margin-bottom:.3em; font-size:.6em; font-weight:600; letter-spacing:.06em;">FUTURE WORK</p>
+  <span class="pill">Real robot validation in the field</span>
+  <span class="pill">Mesh reconstruction</span>
+  <span class="pill">Improved ground detection</span>
+</section>
+
+<!-- ════════════════════════════════════════════
+  BIBLIOGRAFÍA
+════════════════════════════════════════════ -->
+<section class="glow" style="text-align:left;">
+  <h2 style="margin-bottom:.5em;">Referencias</h2>
+  <ul style="list-style:none; margin:0; padding:0;">
+    <li class="box box-cyan" style="margin-bottom:.35em;"><strong>hdl_graph_slam</strong> — Koide, K. &nbsp;<a href="https://github.com/koide3/hdl_graph_slam" target="_blank" style="color:#00d4ff;">github.com/koide3/hdl_graph_slam</a></li>
+    <li class="box box-cyan" style="margin-bottom:.35em;"><strong>hdl_localization</strong> — Koide, K. &nbsp;<a href="https://github.com/koide3/hdl_localization" target="_blank" style="color:#00d4ff;">github.com/koide3/hdl_localization</a></li>
+    <li class="box box-cyan" style="margin-bottom:.35em;"><strong>Gazebo Simulator</strong> — Open Robotics. &nbsp;<a href="https://gazebosim.org" target="_blank" style="color:#00d4ff;">gazebosim.org</a></li>
+    <li class="box box-cyan" style="margin-bottom:.35em;"><strong>Unity Robotics Hub</strong> — Unity Technologies. &nbsp;<a href="https://github.com/Unity-Technologies/Unity-Robotics-Hub" target="_blank" style="color:#00d4ff;">github.com/Unity-Technologies/Unity-Robotics-Hub</a></li>
+    <li class="box box-cyan" style="margin-bottom:.35em;"><strong>ROS Noetic</strong> — Open Robotics. &nbsp;<a href="http://wiki.ros.org/noetic" target="_blank" style="color:#00d4ff;">wiki.ros.org/noetic</a></li>
+    <li class="box box-cyan"><strong>Point Cloud Library (PCL)</strong> — Rusu &amp; Cousins, ICRA 2011. &nbsp;<a href="https://pointclouds.org" target="_blank" style="color:#00d4ff;">pointclouds.org</a></li>
+  </ul>
+</section>
+
+<!-- ════════════════════════════════════════════
+  FIN
+════════════════════════════════════════════ -->
+<section class="glow" style="text-align:center;">
+  <h1 style="font-size:2.2em; margin-bottom:.2em;
+     background:linear-gradient(135deg,#00d4ff,#00ff99);
+     -webkit-background-clip:text; -webkit-text-fill-color:transparent;">
+    Thank you!
+  </h1>
+  <p style="font-size:.8em; margin:0 0 .15em;"><strong>Saúl Ruiz Fernández</strong></p>
+  <hr class="rule" style="width:30%; margin:.9em auto;">
+  <p class="muted" style="font-size:.62em; letter-spacing:.1em;">Q U E S T I O N S ?</p>
+</section>
+
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/math/math.js"></script>
+
+<script>
+// Velocidades de reproducción por slide
+const playbackRates = {
+  'slide-prototipo-video': 2.0,  // prototipo: el doble de rápido
+  'manim-ndt':      0.6,         // Manim NDT: más despacio
+  'manim-voxel':    0.6,         // Manim voxelización
+  'manim-dinamica': 0.6,         // Manim detección dinámica
+  'manim-ocultos':  0.6,         // Manim obstáculos ocultos
+};
+
+Reveal.on('slidechanged', ({ currentSlide }) => {
+  const rate = playbackRates[currentSlide.id];
+  if (rate !== undefined) {
+    setTimeout(() => {
+      const bg = document.querySelector('.slide-background.present video');
+      if (bg) bg.playbackRate = rate;
+    }, 200);
+  }
+});
+
+Reveal.initialize({
+  hash: true,
+  slideNumber: 'c/t',
+  transition: 'fade',
+  backgroundTransition: 'fade',
+  // Sin width/height fijos: Reveal escala automáticamente a cualquier pantalla
+  margin: 0.08,
+  minScale: 0.2,
+  maxScale: 2.0,
+  plugins: [RevealHighlight, RevealNotes, RevealMath.KaTeX],
+});
+</script>
+</body>
+</html>
